@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨境在线 海外仓价格预估模型</title>
+<style>
+:root{--bg:#0f1419;--card:#1a212b;--line:#2a3340;--tx:#e6edf3;--mut:#8b98a5;--acc:#4cc2ff;--acc2:#ffb454;--ok:#3fb950;--bad:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 -apple-system,'Segoe UI',Roboto,'Microsoft YaHei',sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}
+header{background:linear-gradient(90deg,#0d2847,#15324f);border-bottom:1px solid var(--line);padding:18px 22px}
+header h1{margin:0;font-size:20px;font-weight:700;color:var(--tx)}
+header p{margin:4px 0 0;font-size:12.5px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 12px;font-size:15px;color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.fld label{display:block;color:var(--mut);font-size:12px;margin-bottom:4px;font-weight:600}
+.fld input,.fld select{width:100%;background:#0d1117;border:1px solid var(--line);color:var(--tx);border-radius:7px;padding:8px 10px;font-size:13px}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);margin:14px 0 16px}
+.tab{padding:9px 16px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;font-size:13.5px;font-weight:600}
+.tab.on{color:var(--acc);border-color:var(--acc)}
+.btns{margin-top:6px}
+button.cal{background:var(--acc);color:#06222f;border:0;padding:9px 22px;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px}
+button.ghost{background:#0d1117;border:1px solid var(--line);padding:9px 16px;border-radius:8px;cursor:pointer;color:var(--mut)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#11161d;color:var(--mut);font-weight:700;font-size:12px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.cat{font-weight:700}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;font-weight:700;vertical-align:middle;margin-left:5px}
+.b-green{background:var(--ok);color:#06260f}.b-yellow{background:#d9a441;color:#2a1d00}.b-red{background:var(--bad);color:#fff}.b-na{background:#566;color:#fff}
+.note{font-size:11.5px;color:var(--mut);margin-top:2px}
+.amt{font-weight:700}
+.tot{font-size:16px;font-weight:800;color:var(--acc2)}
+tr.subtot td{background:#11161d;font-weight:700;border-top:1px dashed var(--line)}
+.warn{background:#2a1f12;border:1px solid #6b4a1f;color:#ffcf8a;padding:10px 12px;border-radius:8px;font-size:12.5px;margin-top:10px}
+.legend{font-size:12px;color:var(--mut);margin:8px 0 0}
+footer{color:var(--mut);font-size:11.5px;text-align:center;padding:18px;border-top:1px solid var(--line);margin-top:10px}
+.seghead{color:var(--acc);font-weight:700;background:#11161d}
+</style></head>
+<body>
+<header>
+  <h1>跨境在线 海外仓价格预估模型</h1>
+  <p>分段预估（头程/入库/仓储/出库·尾程/退件）+ 全链路汇总 ｜ 覆盖：全案海外仓（美国 美西为主） ｜ 评级 🟢已验证 / 🟡部分对齐 / 🔴未对齐 / ⚪无数据</p>
+  <p style="margin-top:6px">数据覆盖：入库操作费0.40/件🟢(2026-04账单6单实收=报价) · 仓储90天免+1.5/CBM/天🟡 · 出库续件0.40/单🟢 · 尾程USPS GA挂牌🟡 · 退件1.0/单🟡</p>
+</header>
+<div class="wrap">
+
+  <div class="card">
+    <h3>场景输入（改任一项点「计算预估」实时重算；切上方标签看各段 / 全链路）</h3>
+    <div class="grid">
+      <div class="fld"><label>实重 (kg/件)</label><input id="kg" type="number" value="0.5" step="0.01" min="0"></div>
+      <div class="fld"><label>长 (cm)</label><input id="L" type="number" value="20" step="1"></div>
+      <div class="fld"><label>宽 (cm)</label><input id="W" type="number" value="15" step="1"></div>
+      <div class="fld"><label>高 (cm)</label><input id="H" type="number" value="10" step="1"></div>
+      <div class="fld"><label>件数</label><input id="qty" type="number" value="1" step="1" min="1"></div>
+      <div class="fld"><label>分区 Zone</label><input id="zone" type="number" value="8" min="1" max="15" step="1"></div>
+      <div class="fld"><label>仓储天数</label><input id="days" type="number" value="60" step="1" min="0"></div>
+      <div class="fld"><label>体积 CBM (整批)</label><input id="vol" type="number" value="0.02" step="0.001"></div>
+      <div class="fld"><label>SKU 种类数</label><input id="sku" type="number" value="3" step="1" min="0"></div>
+      <div class="fld"><label>混装实收SKU行数</label><input id="mix" type="number" value="0" step="1" min="0"></div>
+      <div class="fld"><label>新品 SKU 数</label><input id="newsku" type="number" value="0" step="1" min="0"></div>
+      <div class="fld"><label>头程运费(整批,可选USD)</label><input id="head" type="number" value="0" step="0.01" min="0"></div>
+    </div>
+    <div class="legend">计费重：跨境在线·万邑通=max(实重,材积/6000)；VIP=max(实重,长×宽×高(英寸)/166)。入库/出库按件数×单价；仓储按体积×天数。头程非本仓报价范围，手填整批USD即纳入全链路。</div>
+    <div class="btns"><button class="cal" onclick="calcSingle()">计算预估</button></div>
+    <div id="out"></div>
+  </div>
+
+  
+
+  <footer>数据来源：各仓报价表 + 真实账单(2025–2026)交叉验证 ｜ 评级 🟢已验证 / 🟡部分对齐 / 🔴未对齐 / ⚪无数据 ｜ 尾程统一 USPS Ground Advantage（VIP=结算价，万邑通🔴渠道错配）｜ 模型为估算参考，最终以各仓实际账单为准。谷仓单独模型见 heryma99.github.io/goodcang-fulfillment-model/</footer>
+</div>
+
+<script>
+var DATA = {"warehouses": {"kuajing": {"id": "kuajing", "name": "跨境在线", "region": "美国 美西", "scope": "全案海外仓", "bill_month": "2026-04", "tail": {"carrier": "USPS GA-T5", "pricing": "挂牌", "norm": {"oz": {"1.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.7797732, "6": 3.932712, "7": 4.0201056, "8": 4.205817, "9": 5.7506274}, "2.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.7797732, "6": 3.932712, "7": 4.0201056, "8": 4.205817, "9": 5.7506274}, "3.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.7797732, "6": 3.932712, "7": 4.0201056, "8": 4.205817, "9": 5.7506274}, "4.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.7797732, "6": 3.932712, "7": 4.0201056, "8": 4.205817, "9": 5.7506274}, "5.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.8453184, "6": 4.1184234, "7": 4.2276654, "8": 4.5116946, "9": 6.1413282}, "6.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.8453184, "6": 4.1184234, "7": 4.2276654, "8": 4.5116946, "9": 6.1413282}, "7.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.8453184, "6": 4.1184234, "7": 4.2276654, "8": 4.5116946, "9": 6.1413282}, "8.0": {"1": 3.5066682, "2": 3.5394408, "3": 3.5722134, "4": 3.6814554, "5": 3.8453184, "6": 4.1184234, "7": 4.2276654, "8": 4.5116946, "9": 6.1413282}, "9.0": {"1": 3.8016216, "2": 3.8453184, "3": 3.9217878, "4": 4.0856508, "5": 4.3369074, "6": 4.7738754, "7": 4.9268142, "8": 5.2873128, "9": 7.2890118}, "10.0": {"1": 3.8016216, "2": 3.8453184, "3": 3.9217878, "4": 4.0856508, "5": 4.3369074, "6": 4.7738754, "7": 4.9268142, "8": 5.2873128, "9": 7.2890118}, "11.0": {"1": 3.8016216, "2": 3.8453184, "3": 3.9217878, "4": 4.0856508, "5": 4.3369074, "6": 4.7738754, "7": 4.9268142, "8": 5.2873128, "9": 7.2890118}, "12.0": {"1": 3.8016216, "2": 3.8453184, "3": 3.9217878, "4": 4.0856508, "5": 4.3369074, "6": 4.7738754, "7": 4.9268142, "8": 5.2873128, "9": 7.2890118}, "13.0": {"1": 4.4570736, "2": 4.5007704, "3": 4.5990882, "4": 4.7957238, "5": 5.134374, "6": 5.6696598, "7": 5.8662954, "8": 6.281415, "9": 9.15705}, "14.0": {"1": 4.4570736, "2": 4.5007704, "3": 4.5990882, "4": 4.7957238, "5": 5.134374, "6": 5.6696598, "7": 5.8662954, "8": 6.281415, "9": 9.15705}, "15.0": {"1": 4.4570736, "2": 4.5007704, "3": 4.5990882, "4": 4.7957238, "5": 5.134374, "6": 5.6696598, "7": 5.8662954, "8": 6.281415, "9": 9.15705}, "15.99": {"1": 4.4570736, "2": 4.5007704, "3": 4.5990882, "4": 4.7957238, "5": 5.134374, "6": 5.6696598, "7": 5.8662954, "8": 6.281415, "9": 9.15705}}, "lb": {"1.0": {"1": 5.58309852, "2": 5.60453076, "3": 5.76527256, "4": 6.11890452, "5": 6.90118128, "6": 7.89778044, "7": 8.15496732, "8": 8.840799, "9": 11.09055384}, "2.0": {"1": 5.80813704, "2": 5.8402854, "3": 6.04389168, "4": 6.51540096, "5": 7.501284, "6": 8.80865064, "7": 9.15156648, "8": 10.04100444, "9": 12.89905668}, "3.0": {"1": 6.161769, "2": 6.19391736, "3": 6.49396872, "4": 7.13693592, "5": 8.4121542, "6": 10.06243668, "7": 10.59824268, "8": 11.83059648, "9": 14.86325844}, "4.0": {"1": 6.45110424, "2": 6.49396872, "3": 6.87974904, "4": 7.6620258, "5": 9.15156648, "6": 11.10190032, "7": 11.76629976, "8": 13.30942104, "9": 16.65978444}, "5.0": {"1": 6.60112992, "2": 6.6439944, "3": 7.06192308, "4": 7.90849656, "5": 9.54806292, "6": 11.6269902, "7": 12.38783472, "8": 14.0916978, "9": 17.85746844}, "6.0": {"1": 6.82616844, "2": 6.87974904, "3": 7.3405422, "4": 8.29427688, "5": 10.14816564, "6": 12.46284756, "7": 13.32013716, "8": 15.25975488, "9": 19.05515244}, "7.0": {"1": 6.94404576, "2": 6.98691024, "3": 7.49056788, "4": 8.49788316, "5": 10.48036536, "6": 12.9129246, "7": 13.84522704, "8": 15.9134382, "9": 20.4205122}, "8.0": {"1": 7.04049084, "2": 7.09407144, "3": 7.62987744, "4": 8.6800572, "5": 10.78041672, "6": 13.30942104, "7": 14.31673632, "8": 16.48139256, "9": 21.78587196}, "9.0": {"1": 7.1798004, "2": 7.233381, "3": 7.79061924, "4": 8.8943796, "5": 11.1447648, "6": 13.79164644, "7": 14.86325844, "8": 17.17794036, "9": 23.1751854}, "10.0": {"1": 7.3405422, "2": 7.40483892, "3": 7.97279328, "4": 9.14085036, "5": 11.519829, "6": 14.31673632, "7": 15.46336116, "8": 17.92806876, "9": 24.56449884}, "11.0": {"1": 7.79061924, "2": 7.84419984, "3": 8.42287032, "4": 9.644508, "5": 12.13064784, "6": 15.01328412, "7": 16.30993464, "8": 18.95681628, "9": 26.54067744}, "12.0": {"1": 7.9835094, "2": 8.04780612, "3": 8.64790884, "4": 9.94455936, "5": 12.55929264, "6": 15.61338684, "7": 16.97433408, "8": 19.80338976, "9": 27.91801404}, "13.0": {"1": 8.17639956, "2": 8.2514124, "3": 8.88366348, "4": 10.2338946, "5": 13.0200858, "6": 16.22420568, "7": 17.67088188, "8": 20.66067936, "9": 29.30732748}, "14.0": {"1": 8.36928972, "2": 8.44430256, "3": 9.09798588, "4": 10.53394596, "5": 13.47016284, "6": 16.85645676, "7": 18.36742968, "8": 21.5394012, "9": 30.69664092}, "15.0": {"1": 8.55146376, "2": 8.6264766, "3": 9.3230244, "4": 10.8232812, "5": 13.92023988, "6": 17.49942396, "7": 19.08540972, "8": 22.42883916, "9": 32.06200068}, "16.0": {"1": 8.7336378, "2": 8.81936676, "3": 9.52663068, "4": 11.11261644, "5": 14.39174916, "6": 18.14239116, "7": 19.81410588, "8": 23.31827712, "9": 33.39142992}, "17.0": {"1": 8.90509572, "2": 9.0015408, "3": 9.74095308, "4": 11.40195168, "5": 14.79896172, "6": 18.72106164, "7": 20.45707308, "8": 24.14341836, "9": 34.39748448}, "18.0": {"1": 9.08726976, "2": 9.18371484, "3": 9.97670772, "4": 11.70200304, "5": 15.23832264, "6": 19.33188048, "7": 21.15362088, "8": 25.01142408, "9": 35.52330744}, "19.0": {"1": 9.2694438, "2": 9.376605, "3": 10.19103012, "4": 12.0020544, "5": 15.67768356, "6": 19.94269932, "7": 21.83945256, "8": 25.85799756, "9": 36.61319988}, "20.0": {"1": 9.49448232, "2": 9.62307576, "3": 10.5017976, "4": 12.31282188, "5": 16.26707016, "6": 20.86428564, "7": 23.039658, "8": 27.13321584, "9": 39.48764148}, "21.0": {"1": 16.96719, "2": 17.902224, "3": 18.889788, "4": 19.877352, "5": 24.142788, "6": 28.94403, "7": 34.470186, "8": 38.882706, "9": 44.32628484}, "22.0": {"1": 18.164874, "2": 19.394076, "3": 20.581254, "4": 21.862986, "5": 27.063456, "6": 33.35655, "7": 40.038366, "8": 44.776572, "9": 51.04529208}, "23.0": {"1": 19.614702, "2": 21.075036, "3": 22.619418, "4": 24.731124, "5": 31.087254, "6": 39.050802, "7": 46.85676, "8": 52.330386, "9": 59.65664004}, "24.0": {"1": 21.306168, "2": 22.934598, "3": 25.00428, "4": 28.481766, "5": 36.235194, "6": 46.026786, "7": 54.935874, "8": 61.544148, "9": 70.16032872}, "25.0": {"1": 22.95561, "2": 24.941244, "3": 27.714828, "4": 32.852262, "5": 42.360192, "6": 52.099254, "7": 61.449594, "8": 69.60225, "9": 79.346565}, "26.0": {"1": 26.149434, "2": 28.303164, "3": 31.433952, "4": 37.390854, "5": 49.892994, "6": 59.600538, "7": 69.171504, "8": 78.091098, "9": 89.02385172}, "27.0": {"1": 26.979408, "2": 29.301234, "3": 32.789226, "4": 39.576102, "5": 52.95024, "6": 62.647278, "7": 72.428364, "8": 82.125402, "9": 93.62295828}, "28.0": {"1": 27.641286, "2": 30.068172, "3": 33.692742, "4": 40.689738, "5": 54.515634, "6": 64.590888, "7": 74.75019, "8": 84.804432, "9": 96.67705248}, "29.0": {"1": 28.292658, "2": 30.814098, "3": 34.585752, "4": 41.782362, "5": 56.070522, "6": 66.50298, "7": 77.029992, "8": 87.451944, "9": 99.69521616}, "30.0": {"1": 28.94403, "2": 31.549518, "3": 35.468256, "4": 42.86448, "5": 57.604398, "6": 68.404566, "7": 79.288782, "8": 90.067938, "9": 102.67744932}, "31.0": {"1": 29.584896, "2": 32.284938, "3": 36.329748, "4": 43.925586, "5": 59.106756, "6": 70.274634, "7": 81.52656, "8": 92.66292, "9": 105.6357288}, "32.0": {"1": 30.225762, "2": 33.009852, "3": 37.180734, "4": 44.96568, "5": 60.598608, "6": 72.12369, "7": 83.73282, "8": 95.226384, "9": 108.55807776}, "33.0": {"1": 30.856122, "2": 33.72426, "3": 38.021214, "4": 45.995268, "5": 62.069448, "6": 73.951734, "7": 85.918068, "8": 97.768836, "9": 111.45647304}, "34.0": {"1": 31.475976, "2": 34.428162, "3": 38.840682, "4": 47.003844, "5": 63.529782, "6": 75.758766, "7": 88.071798, "8": 100.27977, "9": 114.3189378}, "35.0": {"1": 32.09583, "2": 35.121558, "3": 39.649644, "4": 48.001914, "5": 64.958598, "6": 77.53428, "7": 90.204516, "8": 102.759186, "9": 117.14547204}, "36.0": {"1": 32.715684, "2": 35.804448, "3": 40.4481, "4": 48.978972, "5": 66.366402, "6": 79.288782, "7": 92.305716, "8": 105.21759, "9": 119.9480526}, "37.0": {"1": 33.314526, "2": 36.487338, "3": 41.23605, "4": 49.945524, "5": 67.7637, "6": 81.022272, "7": 94.385904, "8": 107.644476, "9": 122.71470264}, "38.0": {"1": 33.913368, "2": 37.149216, "3": 42.002988, "4": 50.891064, "5": 69.12948, "6": 82.73475, "7": 96.434574, "8": 110.039844, "9": 125.44542216}, "39.0": {"1": 34.51221, "2": 37.811094, "3": 42.75942, "4": 51.815592, "5": 70.484754, "6": 84.426216, "7": 98.451726, "8": 112.4142, "9": 128.152188}, "40.0": {"1": 35.100546, "2": 38.462466, "3": 43.505346, "4": 52.729614, "5": 71.819016, "6": 86.086164, "7": 100.447866, "8": 114.757038, "9": 130.82302332}, "41.0": {"1": 35.678376, "2": 39.103332, "3": 44.23026, "4": 53.63313, "5": 73.132266, "6": 87.7251, "7": 102.422994, "8": 117.068358, "9": 133.45792812}, "42.0": {"1": 36.256206, "2": 39.733692, "3": 44.944668, "4": 54.505128, "5": 74.424504, "6": 89.343024, "7": 104.366604, "8": 119.358666, "9": 136.06887924}, "43.0": {"1": 36.82353, "2": 40.353546, "3": 45.64857, "4": 55.36662, "5": 75.69573, "6": 90.939936, "7": 106.289202, "8": 121.617456, "9": 138.64389984}, "44.0": {"1": 37.390854, "2": 40.962894, "3": 46.33146, "4": 56.217606, "5": 76.945944, "6": 92.50533, "7": 108.180282, "8": 123.844728, "9": 141.18298992}, "45.0": {"1": 37.947672, "2": 41.572242, "3": 47.01435, "4": 57.04758, "5": 78.185652, "6": 94.049712, "7": 110.039844, "8": 126.050988, "9": 143.69812632}, "46.0": {"1": 38.493984, "2": 42.160578, "3": 47.676228, "4": 57.856542, "5": 79.393842, "6": 95.583588, "7": 111.8889, "8": 128.22573, "9": 146.1773322}, "47.0": {"1": 39.040296, "2": 42.748914, "3": 48.317094, "4": 58.654998, "5": 80.591526, "6": 97.07544, "7": 113.695932, "8": 130.368954, "9": 148.62060756}, "48.0": {"1": 39.576102, "2": 43.326744, "3": 48.95796, "4": 59.432442, "5": 81.768198, "6": 98.556786, "7": 115.481952, "8": 132.491166, "9": 151.03992924}, "49.0": {"1": 40.111908, "2": 43.894068, "3": 49.577814, "4": 60.19938, "5": 82.923858, "6": 100.006614, "7": 117.24696, "8": 134.58186, "9": 153.4233204}, "50.0": {"1": 40.637208, "2": 44.450886, "3": 50.187162, "4": 60.945306, "5": 84.058506, "6": 101.43543, "7": 118.98045, "8": 136.641036, "9": 155.77078104}, "51.0": {"1": 41.152002, "2": 45.007704, "3": 50.775498, "4": 61.67022, "5": 85.172142, "6": 102.843234, "7": 120.682422, "8": 138.6792, "9": 158.094288}, "52.0": {"1": 41.666796, "2": 45.54351, "3": 51.353328, "4": 62.384628, "5": 86.264766, "6": 104.230026, "7": 122.363382, "8": 140.685846, "9": 160.38186444}, "53.0": {"1": 42.171084, "2": 46.079316, "3": 51.920652, "4": 63.078024, "5": 87.336378, "6": 105.5853, "7": 124.02333, "8": 142.67148, "9": 162.6454872}, "54.0": {"1": 42.675372, "2": 46.59411, "3": 52.47747, "4": 63.760914, "5": 88.397484, "6": 106.930068, "7": 125.65176, "8": 144.61509, "9": 164.8612026}, "55.0": {"1": 43.169154, "2": 47.108904, "3": 53.013276, "4": 64.422792, "5": 89.427072, "6": 108.243318, "7": 127.259178, "8": 146.548194, "9": 167.06494116}, "56.0": {"1": 43.662936, "2": 47.613192, "3": 53.538576, "4": 65.074164, "5": 90.446154, "6": 109.52505, "7": 128.835078, "8": 148.439274, "9": 169.22077236}, "57.0": {"1": 44.146212, "2": 48.106974, "3": 54.05337, "4": 65.704524, "5": 91.444224, "6": 110.796276, "7": 130.37946, "8": 150.309342, "9": 171.35264988}, "58.0": {"1": 44.618982, "2": 48.59025, "3": 54.557658, "4": 66.313872, "5": 92.421282, "6": 112.035984, "7": 131.90283, "8": 152.147892, "9": 173.44859688}, "59.0": {"1": 45.091752, "2": 49.073526, "3": 55.040934, "4": 66.912714, "5": 93.377328, "6": 113.265186, "7": 133.405188, "8": 153.954924, "9": 175.50861336}, "60.0": {"1": 45.554016, "2": 49.53579, "3": 55.513704, "4": 67.490544, "5": 94.312362, "6": 114.452364, "7": 134.876028, "8": 155.740944, "9": 177.54467616}, "61.0": {"1": 46.01628, "2": 49.998054, "3": 55.965462, "4": 68.057868, "5": 95.226384, "6": 115.629036, "7": 136.31535, "8": 157.495446, "9": 179.54480844}, "62.0": {"1": 46.468038, "2": 50.449812, "3": 56.41722, "4": 68.60418, "5": 96.119394, "6": 116.784696, "7": 137.73366, "8": 159.228936, "9": 181.52098704}, "63.0": {"1": 46.90929, "2": 50.891064, "3": 56.847966, "4": 69.12948, "5": 97.001898, "6": 117.908838, "7": 139.130958, "8": 160.930908, "9": 183.46123512}, "64.0": {"1": 47.350542, "2": 51.32181, "3": 57.268206, "4": 69.644274, "5": 97.86339, "6": 119.011968, "7": 140.496738, "8": 162.601362, "9": 185.36555268}, "65.0": {"1": 47.781288, "2": 51.74205, "3": 57.667434, "4": 70.138056, "5": 98.693364, "6": 120.094086, "7": 141.831, "8": 164.240298, "9": 187.23393972}, "66.0": {"1": 48.212034, "2": 52.151784, "3": 58.056156, "4": 70.621332, "5": 99.512832, "6": 121.144686, "7": 143.14425, "8": 165.858222, "9": 189.07837308}, "67.0": {"1": 48.632274, "2": 52.551012, "3": 58.434372, "4": 71.083596, "5": 100.311288, "6": 122.18478, "7": 144.436488, "8": 167.455134, "9": 190.89885276}, "68.0": {"1": 49.052514, "2": 52.95024, "3": 58.802082, "4": 71.535354, "5": 101.088732, "6": 123.193356, "7": 145.697208, "8": 169.010022, "9": 192.67142508}, "69.0": {"1": 49.462248, "2": 53.338962, "3": 59.14878, "4": 71.9661, "5": 101.845164, "6": 124.18092, "7": 146.92641, "8": 170.543898, "9": 194.42004372}, "70.0": {"1": 49.861476, "2": 53.717178, "3": 59.484972, "4": 72.375834, "5": 102.59109, "6": 125.136966, "7": 148.1346, "8": 172.046256, "9": 196.13273184}}, "zones": [1, 2, 3, 4, 5, 6, 7, 8, 9]}, "volDiv": 6000, "note": "磅内免泡；>0.453KG 按实重与体积重取大，体积重=长×宽×高/6000"}, "inbound": {"IB_F": {"price": 0.4, "unit": "件", "basis": "0-2.26kg/件（含清点+上架）", "rating": "green", "note": "2026-04账单6单实收0.40，=报价"}, "LC": {"price": null, "unit": "箱", "basis": "USD/箱", "rating": "red", "note": "单位与谷仓CBM不一，不可比"}, "IB_TF": {"price": null, "unit": "SKU", "basis": "—", "rating": "na", "note": "报价未单列分拣费"}, "IB_TS": {"price": null, "unit": "行", "basis": "—", "rating": "na", "note": "报价未单列理货费"}, "NPIF": {"price": null, "unit": "SKU", "basis": "—", "rating": "na", "note": "报价未单列新品查验"}}, "storage": {"type": "per_cbm_day", "freeDays": 90, "tiers": [{"max": 365, "rate": 1.5}], "unit": "CBM/天", "rating": "yellow", "note": "0-90天免；91-365天=1.5。账单仅日总额0.70/天，无CBM，无法核对每CBM费率"}, "outbound": {"BFF": {"price": 0.4, "unit": "单", "basis": "续件费/单", "rating": "green", "note": "2026-04账单续件费0.40"}, "MULTIPACK": {"price": null, "unit": "单", "basis": "—", "rating": "na", "note": "—"}}, "return": {"price": 1.0, "unit": "单", "basis": "退件处理/单", "rating": "yellow", "note": "报价1.00/单，账单未核验"}}}};
+var WH = DATA.warehouses;
+var curWh = 'kuajing';
+var curSeg = 'all';
+// 阶段分组（对齐谷仓单独模型：头程/入库/仓储/出库/全链路）
+var SEGS=[
+  {id:'head', name:'头程散货', cats:['HEAD']},
+  {id:'inbound', name:'入库上架', cats:['LC','IB_TF','IB_TS','IB_F','NPIF']},
+  {id:'storage', name:'仓储费', cats:['STO']},
+  {id:'outbound', name:'出库(含尾程·退件)', cats:['BFF','TAIL','RETURN']}
+];
+var SEGLAB={LC:'卸货费 LC',IB_TF:'分拣费 IB_TF',IB_TS:'理货费 IB_TS',IB_F:'入库操作费 IB_F',NPIF:'新品查验 NPIF',STO:'仓储费 STO',BFF:'出库操作费 BFF',TAIL:'尾程运费 TAIL',RETURN:'退件处理 RETURN',HEAD:'头程运费 HEAD'};
+
+function switchTab(id){
+  curSeg=id;
+  document.querySelectorAll('.tab').forEach(function(e){ e.className='tab'+(e.dataset.s===id?' on':''); });
+  calcSingle();
+}
+function scn(){
+  return {
+    kg:+(document.getElementById('kg').value||0),
+    L:+(document.getElementById('L').value||0),
+    W:+(document.getElementById('W').value||0),
+    H:+(document.getElementById('H').value||0),
+    qty:Math.max(1,+(document.getElementById('qty').value||1)),
+    zone:+(document.getElementById('zone').value||8),
+    days:+(document.getElementById('days').value||0),
+    vol:+(document.getElementById('vol').value||0),
+    sku:+(document.getElementById('sku').value||0),
+    mix:+(document.getElementById('mix').value||0),
+    newsku:+(document.getElementById('newsku').value||0),
+    head:+(document.getElementById('head').value||0)
+  };
+}
+function wtTier(kg){
+  var tiers=[['0<X≤0.5 KG',0.5],['0.5<X≤1 KG',1],['1<X≤3 KG',3],['3<X≤5 KG',5],['5<X≤8 KG',8],['8<X≤10 KG',10],['10<X≤15 KG',15],['15<X≤20 KG',20],['20<X≤30 KG',30]];
+  for(var i=0;i<tiers.length;i++){ if(kg<=tiers[i][1]) return tiers[i][0]; }
+  return '20<X≤30 KG';
+}
+function bffTier(kg){ return kg<=0.5 ? '0.5<X≤1 KG' : wtTier(kg); }
+function ceilKey(keys, t){
+  var pairs=keys.map(function(k){return [k, Number(k)];}).sort(function(a,b){return a[1]-b[1];});
+  for(var i=0;i<pairs.length;i++){ if(pairs[i][1]>=t-1e-9) return pairs[i][0]; }
+  return pairs[pairs.length-1][0];
+}
+function tailNorm(norm, sc, kind){
+  var bk, oz, lb, row, price;
+  if(kind==='vip'){
+    var Lin=sc.L/2.54,Win=sc.W/2.54,Hin=sc.H/2.54;
+    var vlb=(Lin*Win*Hin)/166;
+    var blb=Math.max(sc.kg/0.45359237, vlb);
+    if(blb<=1){ oz=Math.ceil(blb*16); var ok=ceilKey(Object.keys(norm.oz), oz); row=norm.oz[String(ok)]; }
+    else { lb=Math.ceil(blb); var lk=ceilKey(Object.keys(norm.lb), lb); row=norm.lb[String(lk)]; }
+  } else {
+    var vkg=sc.L*sc.W*sc.H/6000;
+    var bkg=Math.max(sc.kg, vkg);
+    if(bkg<=0.45359237){ oz=Math.ceil(bkg/0.028); var ok2=ceilKey(Object.keys(norm.oz), oz); row=norm.oz[String(ok2)]; }
+    else { lb=Math.ceil(bkg/0.45359237); var lk2=ceilKey(Object.keys(norm.lb), lb); row=norm.lb[String(lk2)]; }
+  }
+  if(!row) return null;
+  price=row[sc.zone]; if(price==null) return null;
+  return {price:price, bk:(lb?lb:(oz/16)), unit:(lb?'lb':'oz')};
+}
+function calcTail(wh, sc){ return tailNorm(wh.tail.norm, sc, wh.id); }
+function calcOne(id, sc){
+  var wh=WH[id];
+  var cats={}; var total=0;
+  // 头程：手填整批USD
+  cats.HEAD={amt:sc.head||0, rating:'na', note:'头程按批次/渠道单独报价，本模型未内置费率；填整批头程USD即纳入全链路'};
+  var ib=wh.inbound, ob=wh.outbound, st=wh.storage, rt=wh.return, tl=wh.tail;
+  // 入库 IB_F
+  if(ib.IB_F && ib.IB_F.price!=null){
+    cats.IB_F={amt:ib.IB_F.price*sc.qty, rating:ib.IB_F.rating, note:ib.IB_F.basis+(ib.IB_F.note?' ｜ '+ib.IB_F.note:'')};
+  } else if(ib.IB_F){ cats.IB_F={amt:0, rating:ib.IB_F.rating, note:ib.IB_F.note||'无'}; }
+  ['LC','IB_TF','IB_TS','NPIF'].forEach(function(k){
+    if(ib[k] && ib[k].price!=null){ cats[k]={amt:ib[k].price*sc.qty, rating:ib[k].rating, note:(ib[k].basis||'')+(ib[k].note?' ｜ '+ib[k].note:'')}; }
+    else if(ib[k]){ cats[k]={amt:0, rating:ib[k].rating, note:ib[k].note||'无'}; }
+  });
+  // 仓储
+  if(st && st.type){
+    var sAmt=0, sNote='';
+    if(st.type==='per_cbm_day'){
+      var r=0; for(var i=0;i<st.tiers.length;i++){ if(sc.days<=st.tiers[i].max){ r=st.tiers[i].rate; break; } }
+      if(sc.days<= (st.freeDays||0)) { sAmt=0; sNote='前'+st.freeDays+'天免'; }
+      else { sAmt=r*sc.vol*Math.max(0,sc.days-(st.freeDays||0)); sNote=r+'/CBM/天 ×'+sc.vol+' ×'+(Math.max(0,sc.days-(st.freeDays||0)))+'天'; }
+    } else if(st.type==='per_cbm_day_month'){
+      var rm=0; for(var j=0;j<st.tiers.length;j++){ if(sc.days<=st.tiers[j].max){ rm=st.tiers[j].rate; break; } }
+      sAmt=rm*sc.vol*sc.days; sNote='按月档(小件) '+rm+'/CBM/天 ×'+sc.vol+' ×'+sc.days+'天';
+    } else if(st.price!=null){
+      sAmt=st.price*sc.qty*sc.days; sNote=st.basis||'';
+    }
+    cats.STO={amt:sAmt, rating:st.rating, note:sNote+(st.note?' ｜ '+st.note:'')};
+  } else if(st && st.price!=null){
+    cats.STO={amt:st.price*sc.qty*sc.days, rating:st.rating, note:(st.basis||'')+(st.note?' ｜ '+st.note:'')};
+  }
+  // 出库 BFF
+  if(ob.BFF && ob.BFF.price!=null){ cats.BFF={amt:ob.BFF.price*sc.qty, rating:ob.BFF.rating, note:(ob.BFF.basis||'')+(ob.BFF.note?' ｜ '+ob.BFF.note:'')}; }
+  else if(ob.BFF){ cats.BFF={amt:0, rating:ob.BFF.rating, note:ob.BFF.note||'无'}; }
+  // 尾程
+  var t=calcTail(wh, sc);
+  cats.TAIL={amt:t?t.price:0, rating:(wh.id==='winit'?'red':(tl.pricing==='结算'?'green':'yellow')), note:tl.carrier+' Zone'+sc.zone+' '+(t?(t.bk.toFixed(3)+'kg '+(t.unit||'')):'')+'｜ '+tl.pricing+'：'+tl.note};
+  // 退件
+  if(rt && rt.price!=null){ cats.RETURN={amt:rt.price*sc.qty, rating:rt.rating, note:(rt.basis||'')+(rt.note?' ｜ '+rt.note:'')}; }
+  else if(rt){ cats.RETURN={amt:0, rating:rt.rating, note:rt.note||'无'}; }
+  total=0; for(var k in cats){ if(cats[k].amt) total+=cats[k].amt; }
+  return {cats:cats, total:total};
+}
+function badge(r){ var m={'green':'🟢已验证','yellow':'🟡部分对齐','red':'🔴未对齐','na':'⚪无数据'}; var c={'green':'b-green','yellow':'b-yellow','red':'b-red','na':'b-na'}; return '<span class="badge '+c[r]+'">'+(m[r]||r)+'</span>'; }
+function fmt(x){ return (Math.round(x*100)/100).toFixed(2); }
+function calcSingle(){
+  var sc=scn(); var r=calcOne(curWh, sc); var wh=WH[curWh];
+  var H1='<div class="tabs">';
+  H1+='<div class="tab'+(curSeg==='all'?' on':'')+'" data-s="all" onclick="switchTab(\'all\')">⑤ 全链路模型</div>';
+  SEGS.forEach(function(s){ H1+='<div class="tab'+(curSeg===s.id?' on':'')+'" data-s="'+s.id+'" onclick="switchTab(\''+s.id+'\')">'+s.name+'</div>'; });
+  H1+='</div>';
+  H1+='<h3 style="margin:4px 0 8px">'+wh.name+' <span style="font-weight:400;color:var(--mut);font-size:13px">'+wh.region+' · '+wh.scope+'</span></h3>';
+  H1+='<table><thead><tr><th>费用科目</th><th class="num">预估金额(USD)</th><th>可验证性</th><th>计费依据</th></tr></thead><tbody>';
+  var shownSegs = SEGS.filter(function(s){ return curSeg==='all' || s.id===curSeg; });
+  var grand=0;
+  shownSegs.forEach(function(s){
+    var rows=s.cats.filter(function(k){ return r.cats[k]; });
+    var segTotal=0;
+    H1+='<tr class="seghead"><td class="cat" colspan="4">'+s.name+'</td></tr>';
+    if(rows.length===0){
+      H1+='<tr><td class="cat" style="padding-left:18px">'+s.name+'</td><td class="num">—</td><td>'+badge('na')+'</td><td class="note">本仓该阶段暂无报价/账单数据</td></tr>';
+    } else {
+      rows.forEach(function(k){
+        var c=r.cats[k]; segTotal+=(c.amt||0);
+        H1+='<tr><td class="cat" style="padding-left:18px">'+SEGLAB[k]+'</td><td class="num amt">'+(c.amt?('$'+fmt(c.amt)):'—')+'</td><td>'+badge(c.rating)+'</td><td class="note">'+ (c.note||'') +'</td></tr>';
+      });
+      if(rows.length>1){
+        H1+='<tr class="subtot"><td class="cat" style="padding-left:18px">'+s.name+' 小计</td><td class="num amt">$'+fmt(segTotal)+'</td><td></td><td class="note">本阶段合计</td></tr>';
+      }
+      grand+=segTotal;
+    }
+  });
+  H1+='</tbody>';
+  if(curSeg==='all'){
+    H1+='<tfoot><tr><td class="cat">全链路合计（本场景'+sc.qty+'件）</td><td class="num tot">$'+fmt(r.total)+'</td><td></td><td class="note">含手填头程；尾程统一 USPS GA Zone'+sc.zone+'</td></tr></tfoot>';
+  } else {
+    H1+='<tfoot><tr><td class="cat">'+(SEGS.filter(function(s){return s.id===curSeg;})[0]||{name:''}).name+' 阶段合计</td><td class="num tot">$'+fmt(grand)+'</td><td></td><td class="note">仅本阶段；切「全链路模型」看端到端</td></tr></tfoot>';
+  }
+  H1+='</table>';
+  document.getElementById('out').innerHTML=H1;
+}
+calcSingle();
+</script>
+</body></html>
